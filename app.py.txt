@@ -1,0 +1,64 @@
+from flask import Flask, request, render_template_string
+from apscheduler.schedulers.background import BackgroundScheduler
+import pytz
+
+app = Flask(__name__)
+
+numeros = set()
+
+def limpar():
+    numeros.clear()
+    print("Apagado às 21h")
+
+brasil = pytz.timezone("America/Sao_Paulo")
+scheduler = BackgroundScheduler(timezone=brasil)
+scheduler.add_job(limpar, 'cron', hour=21)
+scheduler.start()
+
+html = """
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Verificador</title>
+    <style>
+        body { font-family: Arial; text-align: center; padding-top: 50px; }
+        input { padding: 10px; font-size: 20px; }
+        button { padding: 10px 20px; font-size: 20px; }
+        p { font-size: 22px; }
+    </style>
+</head>
+<body>
+    <h1>Verificador de Números</h1>
+    <input id="num" placeholder="Digite um número">
+    <button onclick="enviar()">Enviar</button>
+    <p id="msg"></p>
+
+    <script>
+        async function enviar() {
+            let numero = document.getElementById("num").value;
+            let resp = await fetch("/verificar?numero=" + numero);
+            let data = await resp.json();
+            document.getElementById("msg").innerText = data.mensagem;
+        }
+    </script>
+</body>
+</html>
+"""
+
+@app.get("/")
+def home():
+    return render_template_string(html)
+
+@app.get("/verificar")
+def verificar():
+    numero = request.args.get("numero")
+
+    if numero in numeros:
+        return {"mensagem": f"O número {numero} JÁ foi usado!"}
+    else:
+        numeros.add(numero)
+        return {"mensagem": f"O número {numero} foi registrado."}
+
+if __name__ == "__main__":
+    app.run(debug=True)
